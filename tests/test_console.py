@@ -570,6 +570,7 @@ def test_save_svg() -> None:
         console.save_svg(export_path)
         with open(export_path, "rt", encoding="utf-8") as svg_file:
             assert svg_file.read() == EXPECTED_SVG
+    assert console.export_text() == ""
 
 
 def test_save_text() -> None:
@@ -580,6 +581,7 @@ def test_save_text() -> None:
         console.save_text(export_path)
         with open(export_path, "rt") as text_file:
             assert text_file.read() == "foo\n"
+    assert console.export_text() == ""
 
 
 def test_save_html() -> None:
@@ -593,6 +595,45 @@ def test_save_html() -> None:
             html = html_file.read()
             print(repr(html))
             assert html == expected
+    assert console.export_text() == ""
+
+
+@pytest.mark.parametrize(
+    "save_method,filename",
+    [
+        ("save_text", "output.txt"),
+        ("save_html", "output.html"),
+        ("save_svg", "output.svg"),
+    ],
+)
+def test_save_preserves_record_when_write_fails(
+    save_method: str, filename: str
+) -> None:
+    """Recorded output must remain if save_* cannot write the file."""
+    console = Console(record=True, width=100)
+    console.print("IMPORTANT OUTPUT")
+    recorded = console.export_text(clear=False)
+    with tempfile.TemporaryDirectory() as path:
+        missing = os.path.join(path, "does-not-exist", filename)
+        with pytest.raises(OSError):
+            getattr(console, save_method)(missing)
+        assert console.export_text(clear=False) == recorded
+        export_path = os.path.join(path, filename)
+        getattr(console, save_method)(export_path)
+        assert os.path.isfile(export_path)
+        assert os.path.getsize(export_path) > 0
+    assert console.export_text(clear=False) == ""
+
+
+def test_save_text_clear_false() -> None:
+    console = Console(record=True, width=100)
+    console.print("foo")
+    with tempfile.TemporaryDirectory() as path:
+        export_path = os.path.join(path, "rich.txt")
+        console.save_text(export_path, clear=False)
+        with open(export_path, "rt") as text_file:
+            assert text_file.read() == "foo\n"
+    assert console.export_text(clear=False) == "foo\n"
 
 
 def test_no_wrap() -> None:
