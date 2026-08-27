@@ -60,6 +60,23 @@ def test_set_cell_size():
     assert cells.set_cell_size("😽😽", 5) == "😽😽 "
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "ab",
+        "abc",
+        "abcdef",
+        "foo",
+        "",
+        "😽😽",
+    ],
+)
+@pytest.mark.parametrize("total", [-1, -2, -10])
+def test_set_cell_size_negative_total(text: str, total: int) -> None:
+    """Negative totals must return an empty string, including the narrow fast path."""
+    assert cells.set_cell_size(text, total) == ""
+
+
 def test_set_cell_size_infinite():
     for size in range(38):
         assert (
